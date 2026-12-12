@@ -1,0 +1,225 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper functions for auth & roles
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && (
+        request.auth.token.admin == true ||
+        request.auth.token.role == 'admin' ||
+        request.auth.token.role == 'Administrator' ||
+        (request.auth.token.email != null &&
+         request.auth.token.email.matches('.*@sovereign\\.trust|.*@gremicinc\\.com|.*@google\\.com'))
+      );
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isResourceOwnerOrAdmin() {
+      return isAuthenticated() && (
+        isAdmin() ||
+        (resource != null && resource.data.userId == request.auth.uid) ||
+        (resource != null && resource.data.ownerId == request.auth.uid)
+      );
+    }
+
+    function isValidNewOwnerDoc() {
+      return isAuthenticated() && (
+        isAdmin() ||
+        request.resource.data.userId == request.auth.uid ||
+        request.resource.data.ownerId == request.auth.uid
+      );
+    }
+
+    // Server-Only Secrets & Compliance Queues (Admin SDK only — never client accessible)
+    match /google_oauth_tokens/{userId} {
+      allow read, write: if false;
+    }
+
+    match /account_deletion_requests/{requestId} {
+      allow create, update, delete: if false;
+      allow read: if isAdmin();
+    }
+
+    // Per-user scoped profiles, vaults, and wallet passes
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create, update: if isOwner(userId) || isAdmin();
+      allow delete: if isAdmin();
+
+      match /wallet_passes/{passId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow write: if isAdmin();
+      }
+
+      match /vaults/{vaultId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create, update: if isOwner(userId) || isAdmin();
+        allow delete: if isAdmin();
+      }
+    }
+
+    // Public reference state (Admin-only writes)
+    match /system_state/{document=**} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+
+    // Sensitive Audit, Security & Compliance Logs (Append-only for authenticated, Admin read/manage)
+    match /security_audit_reports/{document=**} {
+      allow read: if isAdmin();
+      allow create: if isAuthenticated();
+      allow update, delete: if isAdmin();
+    }
+    match /security_audit_logs/{document=**} {
+      allow read: if isAdmin();
+      allow create: if isAuthenticated();
+      allow update, delete: if false;
+    }
+    match /compliance_scans/{document=**} {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin();
+      allow delete: if false;
+    }
+    match /anomalies/{document=**} {
+      allow read: if isAdmin();
+      allow write: if isAdmin();
+    }
+    match /audit_logs/{document=**} {
+      allow read: if isAdmin() || isResourceOwnerOrAdmin();
+      allow create: if isAuthenticated();
+      allow update, delete: if false;
+    }
+    match /identity_audit_logs/{document=**} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+    match /healing_suggestions/{document=**} {
+      allow read: if isAdmin();
+      allow write: if isAdmin();
+    }
+    match /vault_note_history/{document=**} {
+      allow read: if isResourceOwnerOrAdmin();
+      allow create: if isValidNewOwnerDoc();
+      allow update, delete: if isAdmin();
+    }
+    match /manual_audit_logs/{document=**} {
+      allow read: if isAdmin();
+      allow create: if isAdmin();
+      allow update, delete: if false;
+    }
+    match /vault_ledgers/{document=**} {
+      allow read: if isResourceOwnerOrAdmin();
+      allow write: if isAdmin();
+    }
+    match /hsm_config/{document=**} {
+      allow read, write: if isAdmin();
+    }
+
+    // Financial, Card & Settlement Collections (Owner-scoped or Admin)
+    match /cards/{document=**} {
+      allow read: if isResourceOwnerOrAdmin();
+      allow create: if isValidNewOwnerDoc();
+      allow update, delete: if isAdmin();
+    }
+    match /card_transactions/{document=**} {
+      allow read: if isResourceOwnerOrAdmin();
+      allow create: if isValidNewOwnerDoc();
+      allow update, delete: if false;
+    }
+    match /vouchers/{document=**} {
+      allow read: if isResourceOwnerOrAdmin();
+      allow write: if isAdmin();
+    }
+    match /outstanding_invoices/{document=**} {
+      allow read: if isResourceOwnerOrAdmin();
+      allow write: if isAdmin();
+    }
+    match /mdes_tokens/{document=**} {
+      allow read: if isResourceOwnerOrAdmin();
+      allow write: if isAdmin();
+    }
+    match /mdes_token_events/{document=**} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+    match /intercepted_webhooks/{document=**} {
+      allow read, write: if isAdmin();
+    }
+    match /treasury_sync_logs/{document=**} {
+      allow read: if isAdmin();
+      allow create: if isAdmin();
+      allow update, delete: if false;
+    }
+    match /cloudflare_blocked_ips/{document=**} {
+      allow read: if isAdmin();
+      allow write: if isAdmin();
+    }
+    match /pos_transactions/{document=**} {
+      allow read: if isResourceOwnerOrAdmin();
+      allow create: if isValidNewOwnerDoc();
+      allow update, delete: if isAdmin();
+    }
+    match /moov_transfers/{document=**} {
+      allow read: if isResourceOwnerOrAdmin();
+      allow write: if isAdmin();
+    }
+    match /mtls_connection_history/{document=**} {
+      allow read, write: if isAdmin();
+    }
+    match /incidents/{document=**} {
+      allow read, write: if isAdmin();
+    }
+    match /remediation_history/{document=**} {
+      allow read, write: if isAdmin();
+    }
+    match /asset_funding_flow/{document=**} {
+      allow read: if isResourceOwnerOrAdmin();
+      allow write: if isAdmin();
+    }
+    match /access_attempts/{document=**} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+    match /geofencing_zones/{document=**} {
+      allow read, write: if isAdmin();
+    }
+    match /biometric_audit_logs/{document=**} {
+      allow read: if isResourceOwnerOrAdmin();
+      allow create: if isValidNewOwnerDoc();
+      allow update, delete: if false;
+    }
+    match /compliance_audit_logs/{document=**} {
+      allow read: if isAdmin();
+      allow create: if isAdmin();
+      allow update, delete: if false;
+    }
+    match /approval_policies/{document=**} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+    match /financial_transactions/{document=**} {
+      allow read: if isResourceOwnerOrAdmin();
+      allow create: if isValidNewOwnerDoc();
+      allow update, delete: if isAdmin();
+    }
+    match /compliance_scheduler/{document=**} {
+      allow read, write: if isAdmin();
+    }
+    match /corporate_resolutions/{document=**} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+
+    // Zero-trust default: deny all unmapped collections
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

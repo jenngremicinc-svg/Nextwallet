@@ -1,0 +1,8 @@
+{
+  "name": "JMGR DePloye wallet",
+  "description": "The Autonomous Institutional Operating Platform: Orchestrating global trust, liquidity, and intelligence through self-healing autonomous engines and quantum-safe security architecture.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

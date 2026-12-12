@@ -1,0 +1,22 @@
+name = "sentinel-edge-gateway"
+main = "src/index.ts"
+compatibility_date = "2026-07-02"
+
+[vars]
+FIREBASE_PROJECT_ID = "ai-studio-vaultassettrustm-59d5dafd-d499-486e-b0dc-7e6812379afb"
+VERCEL_ORIGIN = "https://sentinel-trust.vercel.app"
+ALLOWED_ORIGINS = "https://sentinel-trust.vercel.app"
+
+# Bind secrets via Cloudflare Dashboard or Wrangler CLI:
+# wrangler secret put FIREBASE_PRIVATE_KEY
+# wrangler secret put VISA_DIRECT_API_KEY
+# wrangler secret put EDGE_GATEWAY_AUTH_TOKEN
+
+# Cron Trigger for Automated Reporting (runs daily at midnight)
+[triggers]
+crons = [ "0 0 * * *" ]
+
+# Uncomment and set your Cloudflare KV namespace ID to enable persistent edge rate limiting:
+# [[kv_namespaces]]
+# binding = "RATE_LIMIT_KV"
+# id = "REPLACE_WITH_YOUR_CLOUDFLARE_KV_ID"

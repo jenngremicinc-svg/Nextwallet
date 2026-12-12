@@ -1,0 +1,564 @@
+{
+  "entities": {
+    "AuditLog": {
+      "title": "Audit Log",
+      "description": "Log of asset status changes and system events",
+      "type": "object",
+      "properties": {
+        "assetId": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "prevStatus": { "type": "string" },
+        "newStatus": { "type": "string" },
+        "officer": { "type": "string" },
+        "hash": { "type": "string" },
+        "userId": { "type": "string" },
+        "action": { "type": "string" },
+        "section": { "type": "string" },
+        "details": { "type": "string" }
+      },
+      "required": ["timestamp", "action", "section"]
+    },
+    "HSMConfig": {
+      "title": "HSM Configuration",
+      "description": "State and health of Hardware Security Modules",
+      "type": "object",
+      "properties": {
+        "status": { "type": "string" },
+        "health": { "type": "number" },
+        "lastHeartbeat": { "type": "string", "format": "date-time" }
+      }
+    },
+    "Card": {
+      "title": "Payment Card",
+      "description": "Virtualized payment instrument",
+      "type": "object",
+      "properties": {
+        "pan": { "type": "string" },
+        "lastFour": { "type": "string" },
+        "expiry": { "type": "string" },
+        "cvv": { "type": "string" },
+        "brand": { "type": "string" },
+        "type": { "type": "string" },
+        "balance": { "type": "number" },
+        "limit": { "type": "number" },
+        "status": { "type": "string" },
+        "cardHolder": { "type": "string" },
+        "created_at": { "type": "string", "format": "date-time" }
+      }
+    },
+    "CardTransaction": {
+      "title": "Card Transaction",
+      "description": "Ledger of card payments and authorizations",
+      "type": "object",
+      "properties": {
+        "cardId": { "type": "string" },
+        "amount": { "type": "number" },
+        "merchant": { "type": "string" },
+        "status": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      }
+    },
+    "Voucher": {
+      "title": "Credit Voucher",
+      "description": "Promotional or credit instrument",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string" },
+        "amount": { "type": "number" },
+        "status": { "type": "string" },
+        "expiry": { "type": "string" }
+      }
+    },
+    "Anomaly": {
+      "title": "System Anomaly",
+      "description": "Detected system irregularity or security event",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string" },
+        "severity": { "type": "string" },
+        "description": { "type": "string" },
+        "status": { "type": "string" },
+        "detectedAt": { "type": "number" }
+      }
+    },
+    "HealingSuggestion": {
+      "title": "Healing Suggestion",
+      "description": "AI-generated recommendation to resolve anomalies",
+      "type": "object",
+      "properties": {
+        "anomalyId": { "type": "string" },
+        "suggestion": { "type": "string" },
+        "status": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      }
+    },
+    "OutstandingInvoice": {
+      "title": "Outstanding Invoice",
+      "description": "Invoice awaiting payment or reconciliation",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string" },
+        "amount": { "type": "number" },
+        "status": { "type": "string" },
+        "dueDate": { "type": "string" }
+      }
+    },
+    "MdesToken": {
+      "title": "MDES Token",
+      "description": "Mastercard Digital Enablement Service Token",
+      "type": "object",
+      "properties": {
+        "tokenId": { "type": "string" },
+        "status": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "MdesTokenEvent": {
+      "title": "MDES Token Event",
+      "description": "Lifecycle event for an MDES token",
+      "type": "object",
+      "properties": {
+        "tokenId": { "type": "string" },
+        "status": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      }
+    },
+    "InterceptedWebhook": {
+      "title": "Intercepted Webhook",
+      "description": "Log of incoming webhook payloads",
+      "type": "object",
+      "properties": {
+        "eventId": { "type": "string" },
+        "eventType": { "type": "string" },
+        "payload": { "type": "object" },
+        "status": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      }
+    },
+    "SecurityAuditLog": {
+      "title": "Security Audit Log",
+      "description": "Critical security and system backup events",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string" },
+        "message": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      }
+    },
+    "SecurityAuditReport": {
+      "title": "Security Audit Report",
+      "description": "Generated PDF security audit reports",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "status": { "type": "string" },
+        "tcpConnections": { "type": "number" },
+        "tlsHandshakes": { "type": "number" },
+        "activeNodes": { "type": "number" },
+        "ipWhitelist": { "type": "array" },
+        "pdfBase64": { "type": "string" }
+      },
+      "required": ["id", "timestamp", "pdfBase64"]
+    },
+    "TreasurySyncLog": {
+      "title": "Treasury Sync Log",
+      "description": "Synchronization logs between POS and Treasury",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string" },
+        "status": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      }
+    },
+    "CloudflareBlockedIp": {
+      "title": "Cloudflare Blocked IP",
+      "description": "IP addresses blocked at the WAF level",
+      "type": "object",
+      "properties": {
+        "ip": { "type": "string" },
+        "reason": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      }
+    },
+    "PosTransaction": {
+      "title": "POS Transaction",
+      "description": "Retail point-of-sale transaction record",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string" },
+        "amount": { "type": "number" },
+        "riskScore": { "type": "number" },
+        "status": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      }
+    },
+    "MoovTransfer": {
+      "title": "Moov Transfer",
+      "description": "Moov.io payment transfer record",
+      "type": "object",
+      "properties": {
+        "amount": { "type": "number" },
+        "source": { "type": "string" },
+        "destination": { "type": "string" },
+        "status": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      }
+    },
+    "MtlsHandshakeResult": {
+      "title": "mTLS Handshake Result",
+      "description": "Log of mTLS handshake attempts",
+      "type": "object",
+      "properties": {
+        "nodeId": { "type": "string" },
+        "status": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      }
+    },
+    "SystemState": {
+      "title": "System State",
+      "description": "Real-time system resource metrics",
+      "type": "object",
+      "properties": {
+        "cpu": { "type": "number" },
+        "memory": { "type": "number" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      }
+    },
+    "Incident": {
+      "title": "Incident",
+      "description": "Detected system incident or drift",
+      "type": "object",
+      "properties": {
+        "severity": { "type": "string" },
+        "title": { "type": "string" },
+        "status": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "RemediationHistory": {
+      "title": "Remediation History",
+      "description": "Log of automated remediation actions",
+      "type": "object",
+      "properties": {
+        "incidentId": { "type": "string" },
+        "action": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      }
+    },
+    "AssetFundingFlow": {
+      "title": "Asset Funding Flow",
+      "description": "Stage-based asset funding tracking",
+      "type": "object",
+      "properties": {
+        "assetName": { "type": "string" },
+        "stage": { "type": "string" },
+        "status": { "type": "string" },
+        "lastUpdate": { "type": "string", "format": "date-time" }
+      }
+    },
+    "AccessAttempt": {
+      "title": "Access Attempt",
+      "description": "Logged access attempt through geofence",
+      "type": "object",
+      "properties": {
+        "ip": { "type": "string" },
+        "status": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      }
+    },
+    "GeofencingZone": {
+      "title": "Geofencing Zone",
+      "description": "Allowed geographic zones for access",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "radius": { "type": "number" }
+      }
+    },
+    "AuthorizedUser": {
+      "title": "Authorized User",
+      "description": "User authorized for fiduciary actions",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "role": { "type": "string" },
+        "dob": { "type": "string" },
+        "annualLimit": { "type": "number" }
+      },
+      "required": ["name", "role", "dob"]
+    },
+    "ApprovalPolicy": {
+      "title": "Approval Policy",
+      "description": "Rules for fiduciary actions",
+      "type": "object",
+      "properties": {
+        "authorizedUserId": { "type": "string" },
+        "actionType": { "type": "string" },
+        "limit": { "type": "number" },
+        "requiresInvoice": { "type": "boolean" }
+      },
+      "required": ["authorizedUserId", "actionType"]
+    },
+    "FinancialTransaction": {
+      "title": "Financial Transaction",
+      "description": "Ledger of financial actions",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "amount": { "type": "number" },
+        "type": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "invoiceAttached": { "type": "boolean" }
+      },
+      "required": ["userId", "amount", "type", "timestamp"]
+    },
+    "VaultAsset": {
+      "title": "Vault Asset",
+      "description": "Physical asset in vault",
+      "type": "object",
+      "properties": {
+        "assetType": { "type": "string" },
+        "quantity": { "type": "number" },
+        "unit": { "type": "string" },
+        "complianceStandard": { "type": "string" },
+        "notes": { "type": "string" }
+      }
+    },
+    "VaultLedger": {
+      "title": "Vault Ledger",
+      "description": "Ledger of assets",
+      "type": "object",
+      "properties": {
+        "status": { "type": "string" },
+        "lastVerified": { "type": "string", "format": "date-time" },
+        "assets": {
+          "type": "array",
+          "items": { "$ref": "#/entities/VaultAsset" }
+        }
+      }
+    },
+    "VaultNoteHistory": {
+      "title": "Vault Note History",
+      "description": "History of note edits",
+      "type": "object",
+      "properties": {
+        "assetType": { "type": "string" },
+        "oldNote": { "type": "string" },
+        "newNote": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "user": { "type": "string" }
+      }
+    },
+    "ManualAuditLog": {
+      "title": "Manual Audit Log",
+      "description": "Log of manual overrides and refreshes",
+      "type": "object",
+      "properties": {
+        "assetId": { "type": "string" },
+        "previousStatus": { "type": "string" },
+        "actionType": { "type": "string" },
+        "justification": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "user": { "type": "string" }
+      },
+      "required": ["assetId", "previousStatus", "actionType", "justification", "timestamp"]
+    },
+    "Client": {
+      "title": "Client",
+      "description": "Counterparty or client profile",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "type": { "type": "string", "enum": ["INDIVIDUAL", "CORPORATE"] },
+        "email": { "type": "string" },
+        "status": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "email"]
+    },
+    "ClientAccount": {
+      "title": "Client Account",
+      "description": "Account linked to a client",
+      "type": "object",
+      "properties": {
+        "clientId": { "type": "string" },
+        "type": { "type": "string" },
+        "details": { "type": "object" }
+      },
+      "required": ["clientId", "type"]
+    },
+    "Loan": {
+      "title": "Loan",
+      "description": "Loan for a client",
+      "type": "object",
+      "properties": {
+        "clientId": { "type": "string" },
+        "amount": { "type": "number" },
+        "status": { "type": "string" }
+      }
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Transaction for a client",
+      "type": "object",
+      "properties": {
+        "clientId": { "type": "string" },
+        "amount": { "type": "number" },
+        "type": { "type": "string" }
+      }
+    },
+    "Invoice": {
+      "title": "Invoice",
+      "description": "Invoice for a client",
+      "type": "object",
+      "properties": {
+        "clientId": { "type": "string" },
+        "amount": { "type": "number" },
+        "status": { "type": "string" }
+      }
+    }
+  },
+  "firestore": {
+    "/clients/{clientId}": {
+      "schema": "Client",
+      "description": "Client registry"
+    },
+    "/clients/{clientId}/accounts/{accountId}": {
+      "schema": "ClientAccount",
+      "description": "Client-specific accounts"
+    },
+    "/clients/{clientId}/loans/{loanId}": {
+      "schema": "Loan",
+      "description": "Client loans"
+    },
+    "/clients/{clientId}/transactions/{transactionId}": {
+      "schema": "Transaction",
+      "description": "Client transactions"
+    },
+    "/clients/{clientId}/invoices/{invoiceId}": {
+      "schema": "Invoice",
+      "description": "Client invoices"
+    },
+    "/clients/{clientId}/documents/{documentId}": {
+      "description": "Client documents"
+    },
+    "/clients/{clientId}/audit_changes/{auditId}": {
+      "description": "Client audit changes"
+    },
+    "/audit_logs/{logId}": {
+      "schema": "AuditLog",
+      "description": "Global audit logs for asset movements"
+    },
+    "/vault_ledgers/{ledgerId}": {
+      "schema": "VaultLedger",
+      "description": "Physical asset ledger"
+    },
+    "/vault_note_history/{historyId}": {
+      "schema": "VaultNoteHistory",
+      "description": "Note edit history"
+    },
+    "/manual_audit_logs/{logId}": {
+      "schema": "ManualAuditLog",
+      "description": "Manual override and refresh audit logs"
+    },
+    "/hsm_config/{configId}": {
+      "schema": "HSMConfig",
+      "description": "Module configuration state"
+    },
+    "/cards/{cardId}": {
+      "schema": "Card",
+      "description": "Managed payment cards"
+    },
+    "/card_transactions/{txId}": {
+      "schema": "CardTransaction",
+      "description": "Ledger of card payments"
+    },
+    "/vouchers/{voucherId}": {
+      "schema": "Voucher",
+      "description": "Managed credit vouchers"
+    },
+    "/anomalies/{anomalyId}": {
+      "schema": "Anomaly",
+      "description": "Real-time anomaly detection stream"
+    },
+    "/healing_suggestions/{suggestionId}": {
+      "schema": "HealingSuggestion",
+      "description": "AI remediation tips"
+    },
+    "/outstanding_invoices/{invoiceId}": {
+      "schema": "OutstandingInvoice",
+      "description": "Pending financial invoices"
+    },
+    "/mdes_tokens/{tokenId}": {
+      "schema": "MdesToken",
+      "description": "Mastercard token registry"
+    },
+    "/mdes_token_events/{eventId}": {
+      "schema": "MdesTokenEvent",
+      "description": "Mastercard token event logs"
+    },
+    "/intercepted_webhooks/{webhookId}": {
+      "schema": "InterceptedWebhook",
+      "description": "Logs of intercepted bank webhooks"
+    },
+    "/security_audit_logs/{logId}": {
+      "schema": "SecurityAuditLog",
+      "description": "System security and backup logs"
+    },
+    "/security_audit_reports/{reportId}": {
+      "schema": "SecurityAuditReport",
+      "description": "Historical generated security audit PDF reports"
+    },
+    "/treasury_sync_logs/{logId}": {
+      "schema": "TreasurySyncLog",
+      "description": "POS to Treasury sync status"
+    },
+    "/cloudflare_blocked_ips/{ipId}": {
+      "schema": "CloudflareBlockedIp",
+      "description": "WAF blocked IP registry"
+    },
+    "/pos_transactions/{txId}": {
+      "schema": "PosTransaction",
+      "description": "Loyverse POS transaction stream"
+    },
+    "/moov_transfers/{txId}": {
+      "schema": "MoovTransfer",
+      "description": "Moov.io gateway transfers"
+    },
+    "/mtls_connection_history/{historyId}": {
+      "schema": "MtlsHandshakeResult",
+      "description": "History of mTLS handshakes"
+    },
+    "/system_state/{stateId}": {
+      "schema": "SystemState",
+      "description": "Platform resource metrics"
+    },
+    "/incidents/{incidentId}": {
+      "schema": "Incident",
+      "description": "Security and operational incidents"
+    },
+    "/remediation_history/{historyId}": {
+      "schema": "RemediationHistory",
+      "description": "Remediation agent actions"
+    },
+    "/asset_funding_flow/{assetId}": {
+      "schema": "AssetFundingFlow",
+      "description": "Asset eligibility pipeline"
+    },
+    "/access_attempts/{attemptId}": {
+      "schema": "AccessAttempt",
+      "description": "Geofence access attempts"
+    },
+    "/geofencing_zones/{zoneId}": {
+      "schema": "GeofencingZone",
+      "description": "Configured access boundaries"
+    },
+    "/biometric_audit_logs/{logId}": {
+      "schema": "AuditLog",
+      "description": "Biometric sign-off events"
+    }
+  }
+}

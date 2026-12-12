@@ -1,0 +1,49 @@
+openapi: 3.1.0
+info:
+  title: JMG REMIC Ticker API
+  version: 1.0.0
+servers:
+  - url: https://api.jmgremic.com/api/v1
+
+paths:
+  /ticker/{ticker}:
+    get:
+      summary: Get security or series
+      parameters:
+        - name: ticker
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Security object
+        "404":
+          description: Not found
+
+  /identifiers/{ticker}:
+    put:
+      summary: Update CUSIP / ISIN
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                cusip:
+                  type: string
+                isin:
+                  type: string
+      responses:
+        "200":
+          description: Updated
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

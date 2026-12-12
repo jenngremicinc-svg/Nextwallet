@@ -1,0 +1,15 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+.gradle/
+app/build/
+certs/*.key
+certs/*.pem
+certs/*.csr
+certs/*.srl
+
