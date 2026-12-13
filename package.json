@@ -44,7 +44,9 @@
     "recharts": "^3.9.1",
     "uuid": "^14.0.1",
     "vite": "^6.2.3",
-    "ws": "^8.21.0"
+    "ws": "^8.21.0",
+    "xrpl": "^4.4.3",
+    "@xrpl-commons/xrpl-connect": "^0.4.2"
   },
   "devDependencies": {
     "@types/d3": "^7.4.3",

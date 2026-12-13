@@ -93,4 +93,103 @@ export const sentinelApi = {
     });
     return res.json();
   },
+
+  async getXrplStatus() {
+    const res = await fetch('/api/xrpl/status', {
+      headers: getAuthHeaders(),
+    });
+    return res.json();
+  },
+
+  async issueXrplIpMpt(payload: {
+    network: 'mainnet' | 'testnet';
+    issuer?: string;
+    pubKeyHex?: string;
+    name?: string;
+    ticker?: string;
+    legalDocText?: string;
+    legalDocSha256?: string;
+    assetScale?: number;
+    maxAmount?: string;
+    transferFee?: number;
+    metadataUri?: string;
+  }) {
+    const idempotencyKey =
+      typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `xrpl-issue-${Date.now()}`;
+    const res = await fetch('/api/xrpl/ip/issue', {
+      method: 'POST',
+      headers: getAuthHeaders({ 'Idempotency-Key': idempotencyKey }),
+      body: JSON.stringify(payload),
+    });
+    return res.json();
+  },
+
+  async authorizeXrplHolder(payload: {
+    network: 'mainnet' | 'testnet';
+    issuer?: string;
+    pubKeyHex?: string;
+    mptIssuanceId: string;
+    holder?: string;
+    action: 'authorize' | 'unauthorize' | 'lock' | 'unlock';
+  }) {
+    const res = await fetch('/api/xrpl/ip/authorize', {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(payload),
+    });
+    return res.json();
+  },
+
+  async snapshotXrplIpHolders(payload: {
+    network: 'mainnet' | 'testnet';
+    mptIssuanceId: string;
+    issuerAddress?: string;
+    excludeLocked?: boolean;
+    ledgerIndex?: number;
+  }) {
+    const res = await fetch('/api/xrpl/ip/snapshot', {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(payload),
+    });
+    return res.json();
+  },
+
+  async payoutXrplRlusd(payload: {
+    network: 'mainnet' | 'testnet';
+    issuer?: string;
+    pubKeyHex?: string;
+    mptIssuanceId: string;
+    rlusdTotal: number;
+    distributionId?: string;
+    idempotencyKey?: string;
+  }) {
+    const idempotencyKey =
+      payload.idempotencyKey ||
+      (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `xrpl-payout-${Date.now()}`);
+    const res = await fetch('/api/xrpl/ip/payout-rlusd', {
+      method: 'POST',
+      headers: getAuthHeaders({ 'Idempotency-Key': idempotencyKey }),
+      body: JSON.stringify(payload),
+    });
+    return res.json();
+  },
+
+  async clawbackXrplMpt(payload: {
+    network: 'mainnet' | 'testnet';
+    issuer?: string;
+    pubKeyHex?: string;
+    mptIssuanceId: string;
+    holder: string;
+    amount: string;
+    reason?: string;
+  }) {
+    const res = await fetch('/api/xrpl/ip/clawback', {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(payload),
+    });
+    return res.json();
+  },
 };
+

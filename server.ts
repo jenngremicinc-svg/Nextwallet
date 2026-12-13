@@ -87,6 +87,7 @@ import accountDeletionRoutes from "./src/server/accountDeletionRoutes";
 import { financialProductsRouter } from "./src/server/v7_financial_products";
 import { neonLedgerRouter, neonPublicRouter } from "./src/server/neonLedgerRoutes";
 import aiAuditRoutes from "./src/server/aiAuditRoutes";
+import { xrplIpRouter } from "./src/server/xrplIpRoutes";
 
 const safeStringify = (obj: unknown, replacer: ((this: any, key: string, value: any) => any) | null = null, indent: number | string | undefined = undefined) => {
   const cache = new Set();
@@ -6139,6 +6140,7 @@ You MUST return a JSON object with the exact keys:
   app.use('/api/v1/ledger', authenticateToken, neonLedgerRouter);
   app.use('/ledger', authenticateToken, neonLedgerRouter);
   app.use('/api/v1', authenticateToken, aiAuditRoutes);
+  app.use('/api/xrpl', authenticateToken, xrplIpRouter);
 
   // Vite middleware for development & static dist serving (skipped on Vercel CDN)
   if (!isVercel) {

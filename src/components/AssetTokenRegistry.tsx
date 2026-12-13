@@ -18,12 +18,14 @@ import {
   Lock,
   Check,
   Zap,
-  Activity
+  Activity,
+  Coins
 } from 'lucide-react';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase'; 
 import { collection, addDoc, updateDoc, deleteDoc, doc, onSnapshot, query, orderBy } from 'firebase/firestore';
 import { AVAILABLE_DEVICES, DeviceType } from '../lib/devices';
 import { downloadFile } from '../lib/download';
+import XrplIpTokenPanel from './XrplIpTokenPanel';
 
 interface MDES_Token {
   id: string;
@@ -50,7 +52,14 @@ interface ActivationEvent {
   status: string;
 }
 
-export default function AssetTokenRegistry() {
+export interface AssetTokenRegistryProps {
+  defaultRegistryTab?: 'MDES' | 'XRPL_IP';
+}
+
+export default function AssetTokenRegistry({
+  defaultRegistryTab = 'MDES',
+}: AssetTokenRegistryProps = {}) {
+  const [registryTab, setRegistryTab] = useState<'MDES' | 'XRPL_IP'>(defaultRegistryTab);
   const [tokens, setTokens] = useState<MDES_Token[]>([]);
   const [events, setEvents] = useState<ActivationEvent[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -228,11 +237,44 @@ export default function AssetTokenRegistry() {
 
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-8 p-8 print:hidden">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-3xl font-black text-white uppercase italic tracking-tighter">MDES Token Registry</h2>
-          <p className="text-slate-500 text-xs font-bold uppercase tracking-widest mt-1">Onboarding and lifecycle management for payment tokens</p>
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="space-y-3">
+          <div>
+            <h2 className="text-3xl font-black text-white uppercase italic tracking-tighter">
+              {registryTab === 'MDES' ? 'MDES Token Registry' : 'XRPL IP & RLUSD Registry'}
+            </h2>
+            <p className="text-slate-500 text-xs font-bold uppercase tracking-widest mt-1">
+              {registryTab === 'MDES'
+                ? 'Onboarding and lifecycle management for payment tokens'
+                : 'XLS-33 IP MPT issuance, KYC authorization, snapshots, RLUSD payouts & clawback'}
+            </p>
+          </div>
+          <div className="inline-flex bg-slate-900 border border-slate-800 rounded-xl p-1 gap-1">
+            <button
+              type="button"
+              onClick={() => setRegistryTab('MDES')}
+              className={`px-4 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all flex items-center gap-1.5 cursor-pointer ${
+                registryTab === 'MDES'
+                  ? 'bg-indigo-600 text-white'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <CreditCard size={12} /> MDES Card Vault
+            </button>
+            <button
+              type="button"
+              onClick={() => setRegistryTab('XRPL_IP')}
+              className={`px-4 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all flex items-center gap-1.5 cursor-pointer ${
+                registryTab === 'XRPL_IP'
+                  ? 'bg-indigo-600 text-white'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <Coins size={12} /> XRPL IP & RLUSD
+            </button>
+          </div>
         </div>
+        {registryTab === 'MDES' && (
         <div className="flex flex-wrap gap-2">
             <button 
               onClick={exportToSignedCSV}
@@ -322,8 +364,13 @@ export default function AssetTokenRegistry() {
               <Plus size={14} /> Onboard Token
             </button>
         </div>
+        )}
       </div>
 
+      {registryTab === 'XRPL_IP' ? (
+        <XrplIpTokenPanel />
+      ) : (
+      <>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <div className="bg-slate-900 p-6 rounded-2xl border border-slate-800">
           <h4 className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">Active</h4>
@@ -1036,6 +1083,8 @@ export default function AssetTokenRegistry() {
           }
         }
       `}} />
+      </>
+      )}
     </motion.div>
   );
 }
