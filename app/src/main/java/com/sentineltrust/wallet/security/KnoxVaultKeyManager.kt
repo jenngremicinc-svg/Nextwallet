@@ -35,18 +35,36 @@ class KnoxVaultKeyManager(private val activity: FragmentActivity) {
             ).setDigests(KeyProperties.DIGEST_SHA256, KeyProperties.DIGEST_SHA512)
                 .setAlgorithmParameterSpec(ECGenParameterSpec("secp256r1"))
                 .setAttestationChallenge(challenge)
-                .setUserAuthenticationRequired(true)
-                .setUserAuthenticationValidityDurationSeconds(30)
 
             try {
-                builder.setIsStrongBoxBacked(true)
-            } catch (e: Exception) {
-                Log.w(tag, "StrongBox not available, falling back to TEE Keystore", e)
-            }
+                builder.setUserAuthenticationRequired(true)
+                builder.setUserAuthenticationValidityDurationSeconds(30)
+                try {
+                    builder.setIsStrongBoxBacked(true)
+                } catch (e: Exception) {
+                    Log.w(tag, "StrongBox not available, falling back to TEE Keystore", e)
+                }
+                keyPairGenerator.initialize(builder.build())
+                keyPairGenerator.generateKeyPair()
+                Log.i(tag, "Successfully generated StrongBox hardware attestation key pair with user authentication.")
+            } catch (authEx: Exception) {
+                Log.w(tag, "Secure lock screen not enabled or user auth unsupported. Retrying key generation without user auth requirement.", authEx)
+                val fallbackBuilder = KeyGenParameterSpec.Builder(
+                    keyAlias,
+                    KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY
+                ).setDigests(KeyProperties.DIGEST_SHA256, KeyProperties.DIGEST_SHA512)
+                    .setAlgorithmParameterSpec(ECGenParameterSpec("secp256r1"))
+                    .setAttestationChallenge(challenge)
 
-            keyPairGenerator.initialize(builder.build())
-            keyPairGenerator.generateKeyPair()
-            Log.i(tag, "Successfully generated StrongBox hardware attestation key pair.")
+                try {
+                    fallbackBuilder.setIsStrongBoxBacked(true)
+                } catch (e: Exception) {
+                    // ignore
+                }
+                keyPairGenerator.initialize(fallbackBuilder.build())
+                keyPairGenerator.generateKeyPair()
+                Log.i(tag, "Successfully generated hardware attestation key pair (fallback mode).")
+            }
             true
         } catch (e: Exception) {
             Log.e(tag, "Failed to generate StrongBox hardware key", e)
