@@ -27,9 +27,28 @@ async function checkEndpoint(name: string, url: string, init?: RequestInit) {
 async function main() {
   console.log(`Running Sentinel Trust OS preflight against ${BASE_URL}`);
 
+  const requiredEnvVars = [
+    'DATABASE_URL',
+    'JWT_SECRET',
+    'WEBHOOK_SIGNING_SECRET',
+    'GCP_KMS_KEY_RESOURCE_NAME',
+    'XRPL_ISSUER_ADDRESS',
+    'XRPL_OPS_PUBKEY_HEX',
+    'ANDROID_SIGNING_CERT_SHA256',
+  ];
+  const missingEnv = requiredEnvVars.filter((k) => !(process.env[k] || '').trim());
+  if (missingEnv.length > 0) {
+    console.warn(`[PREFLIGHT] Missing env vars: ${missingEnv.join(', ')}`);
+  } else {
+    console.log('[PREFLIGHT] All critical production env vars present.');
+  }
+
   await checkEndpoint('Neon Health', `${BASE_URL}/api/v1/health/neon`);
 
   if (BEARER_TOKEN) {
+    await checkEndpoint('XRPL & KMS Status', `${BASE_URL}/api/xrpl/status`, {
+      headers: { Authorization: `Bearer ${BEARER_TOKEN}` },
+    });
     await checkEndpoint('Trial Balance', `${BASE_URL}/api/v1/ledger/trial-balance`, {
       headers: { Authorization: `Bearer ${BEARER_TOKEN}` },
     });
@@ -42,7 +61,7 @@ async function main() {
       body: JSON.stringify({ entity_id: 'DEFAULT_TRUST' }),
     });
   } else {
-    console.log('[PREFLIGHT] Skipping authenticated ledger & AI audit checks (set PREFLIGHT_JWT_TOKEN).');
+    console.log('[PREFLIGHT] Skipping authenticated XRPL, ledger & AI audit checks (set PREFLIGHT_JWT_TOKEN).');
   }
 
   if (WEBHOOK_SECRET) {

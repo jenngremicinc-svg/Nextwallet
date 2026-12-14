@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import { KeyManagementServiceClient } from '@google-cloud/kms';
-import { encode, encodeForSigning, hashes } from 'xrpl';
+import { encode, encodeForMultisigning, encodeForSigning, hashes } from 'xrpl';
 
 // Secp256k1 curve order N for BIP-62 / XRPL canonical low-S normalization
 const SECP256K1_N = BigInt(
@@ -39,9 +39,27 @@ export function isKmsSigningConfigured(): boolean {
   return Boolean((process.env.GCP_KMS_KEY_RESOURCE_NAME || '').trim());
 }
 
+function encodeDerPositiveInteger(value: bigint): Buffer {
+  let hex = value.toString(16);
+  if (hex.length % 2 !== 0) hex = `0${hex}`;
+  const raw = Buffer.from(hex, 'hex');
+  // Strip redundant leading zero bytes while keeping at least one byte
+  let start = 0;
+  while (start < raw.length - 1 && raw[start] === 0x00) {
+    start++;
+  }
+  const trimmed = raw.subarray(start);
+  // Prepend 0x00 if MSB is set so ASN.1 INTEGER stays non-negative
+  if ((trimmed[0] & 0x80) !== 0) {
+    return Buffer.concat([Buffer.from([0x00]), trimmed]);
+  }
+  return Buffer.from(trimmed);
+}
+
 /**
- * Parses an ASN.1 DER ECDSA signature into raw 32-byte R and canonical low-S
- * values encoded as uppercase 128-char hex expected by XRPL `TxnSignature`.
+ * Parses an ASN.1 DER ECDSA signature, enforces XRPL / BIP-62 canonical low-S
+ * (`s <= SECP256K1_N / 2`), and re-encodes as uppercase ASN.1 DER hex expected
+ * by XRPL secp256k1 `TxnSignature` validation.
  */
 export function derSignatureToXrplCanonicalHex(derSig: Uint8Array): string {
   if (derSig.length < 8 || derSig[0] !== 0x30) {
@@ -76,13 +94,21 @@ export function derSignatureToXrplCanonicalHex(derSig: Uint8Array): string {
     sBigInt = SECP256K1_N - sBigInt;
   }
 
-  const rHex = rBigInt.toString(16).padStart(64, '0');
-  const sHex = sBigInt.toString(16).padStart(64, '0');
-  return `${rHex}${sHex}`.toUpperCase();
+  const rDer = encodeDerPositiveInteger(rBigInt);
+  const sDer = encodeDerPositiveInteger(sBigInt);
+
+  const seqBody = Buffer.concat([
+    Buffer.from([0x02, rDer.length]),
+    rDer,
+    Buffer.from([0x02, sDer.length]),
+    sDer,
+  ]);
+  const fullDer = Buffer.concat([Buffer.from([0x30, seqBody.length]), seqBody]);
+  return fullDer.toString('hex').toUpperCase();
 }
 
 /**
- * Signs a 32-byte digest with Google Cloud KMS secp256k1 key and normalizes to XRPL canonical hex.
+ * Signs a 32-byte digest with Google Cloud KMS secp256k1 key and normalizes to XRPL canonical DER hex.
  */
 export async function signSecp256k1DigestWithKms(
   digest32: Uint8Array,
@@ -109,6 +135,31 @@ export async function signSecp256k1DigestWithKms(
       : Buffer.from(signResponse.signature as string, 'base64');
 
   return derSignatureToXrplCanonicalHex(derBytes);
+}
+
+/**
+ * Produces an XRPL multi-sign partial signature (`TxnSignature`) for a specific signer account.
+ */
+export async function signXrplMultiSigWithKms(
+  txJson: Record<string, unknown>,
+  signerAccount: string,
+  kmsKeyResourceName?: string
+): Promise<string> {
+  const txToSign: Record<string, unknown> = {
+    ...txJson,
+    SigningPubKey: '',
+  };
+  delete txToSign.TxnSignature;
+  delete txToSign.Signers;
+
+  const signingHex = encodeForMultisigning(txToSign as any, signerAccount);
+  const sha512Half = crypto
+    .createHash('sha512')
+    .update(Buffer.from(signingHex, 'hex'))
+    .digest()
+    .subarray(0, 32);
+
+  return signSecp256k1DigestWithKms(sha512Half, kmsKeyResourceName);
 }
 
 /**

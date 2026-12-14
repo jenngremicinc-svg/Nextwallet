@@ -3,6 +3,8 @@ import { createHash } from 'crypto';
 import { Client } from 'xrpl';
 import { enforceIdempotency } from '../middleware/idempotency';
 import { getDb } from '../services/FirestoreService';
+import { isDatabaseConfigured } from '../lib/neon';
+import { NeonLedgerService } from '../services/NeonLedgerService';
 import {
   isKmsSigningConfigured,
   KmsConfigurationError,
@@ -103,17 +105,109 @@ function extractMptIssuanceIdFromMeta(meta: unknown): string | null {
   return null;
 }
 
+function parseDestinationTag(raw: unknown): number | undefined {
+  if (raw === undefined || raw === null || raw === '') return undefined;
+  const parsed = Number(raw);
+  if (!Number.isInteger(parsed) || parsed < 0 || parsed > 4294967295) {
+    throw new Error('DestinationTag must be an unsigned 32-bit integer (0..4294967295)');
+  }
+  return parsed;
+}
+
+async function assertNetworkIsolation(client: Client, network: XrplNetworkKey): Promise<void> {
+  try {
+    const info = await client.request({ command: 'server_info' });
+    const netId = (info.result as any)?.info?.network_id;
+    if (typeof netId === 'number') {
+      if (network === 'mainnet' && netId !== 0) {
+        throw new Error(`Network isolation violation: expected mainnet network_id 0, got ${netId}`);
+      }
+      if (network === 'testnet' && netId === 0) {
+        throw new Error('Network isolation violation: testnet request connected to mainnet node (network_id 0)');
+      }
+    }
+  } catch (err) {
+    if ((err as Error).message.startsWith('Network isolation violation')) {
+      throw err;
+    }
+  }
+}
+
+async function assertAccountReserve(
+  client: Client,
+  account: string,
+  extraBufferDrops = 200_000n
+): Promise<{ sequence: number; balanceDrops: bigint; requiredReserveDrops: bigint }> {
+  const acctInfo = await client.request({
+    command: 'account_info',
+    account,
+    ledger_index: 'validated',
+  });
+  const data = acctInfo.result.account_data as any;
+  const balanceDrops = BigInt(data.Balance || '0');
+  const ownerCount = BigInt(data.OwnerCount || 0);
+  const requiredReserveDrops = 1_000_000n + ownerCount * 200_000n;
+  if (balanceDrops < requiredReserveDrops + extraBufferDrops) {
+    throw new Error(
+      `Insufficient spendable XRP reserve on ${account}: balance ${balanceDrops} drops < required reserve+buffer ${requiredReserveDrops + extraBufferDrops} drops`
+    );
+  }
+  return {
+    sequence: Number(data.Sequence),
+    balanceDrops,
+    requiredReserveDrops,
+  };
+}
+
+async function ensureValidatedFinality(
+  client: Client,
+  submitResp: any,
+  fallbackHash: string
+): Promise<{ txHash: string; ledgerIndex: number; txResultCode: string; validated: true }> {
+  const txHash = String(submitResp?.result?.hash || fallbackHash);
+  let validated = Boolean(submitResp?.result?.validated);
+  let ledgerIndex = Number(submitResp?.result?.ledger_index || 0);
+  let txResultCode = String((submitResp?.result?.meta as any)?.TransactionResult || 'UNKNOWN');
+
+  if (!validated) {
+    for (let attempt = 0; attempt < 5; attempt++) {
+      await new Promise((r) => setTimeout(r, 1200));
+      const txLookup = await client.request({
+        command: 'tx',
+        transaction: txHash,
+      });
+      const res = txLookup.result as any;
+      if (res?.validated === true) {
+        validated = true;
+        ledgerIndex = Number(res.ledger_index || ledgerIndex);
+        txResultCode = String(res.meta?.TransactionResult || txResultCode);
+        break;
+      }
+    }
+  }
+
+  if (!validated) {
+    throw new Error(`XRPL transaction ${txHash} not yet validated on a closed ledger`);
+  }
+  if (txResultCode !== 'tesSUCCESS') {
+    throw new Error(`XRPL validated transaction failed (${txResultCode})`);
+  }
+
+  return { txHash, ledgerIndex, txResultCode, validated: true };
+}
+
 async function withXrplClient<T>(
   network: XrplNetworkKey,
   fn: (client: Client) => Promise<T>
 ): Promise<T> {
   const endpoint =
-    network === 'testnet' && process.env.XRPL_NETWORK
-      ? process.env.XRPL_NETWORK
-      : XRPL_ENDPOINTS[network];
+    network === 'mainnet'
+      ? XRPL_ENDPOINTS.mainnet
+      : process.env.XRPL_NETWORK || XRPL_ENDPOINTS.testnet;
   const client = new Client(endpoint, { connectionTimeout: 10000 });
   await client.connect();
   try {
+    await assertNetworkIsolation(client, network);
     return await fn(client);
   } finally {
     if (client.isConnected()) {
@@ -276,6 +370,7 @@ xrplIpRouter.post('/ip/issue', enforceIdempotency, async (req: Request, res: Res
       TF_MPT_CAN_CLAWBACK;
 
     const txResult = await withXrplClient(network, async (client) => {
+      await assertAccountReserve(client, issuer, 250_000n);
       const prepared = await client.autofill({
         TransactionType: 'MPTokenIssuanceCreate',
         Account: issuer,
@@ -293,17 +388,11 @@ xrplIpRouter.post('/ip/issue', enforceIdempotency, async (req: Request, res: Res
       );
 
       const submitResp = await client.submitAndWait(tx_blob);
-      const txResultCode = (submitResp.result.meta as any)?.TransactionResult || 'UNKNOWN';
-      if (txResultCode !== 'tesSUCCESS') {
-        throw new Error(`MPTokenIssuanceCreate failed on XRPL: ${txResultCode}`);
-      }
-
+      const finality = await ensureValidatedFinality(client, submitResp, hash);
       const mptIssuanceId = extractMptIssuanceIdFromMeta(submitResp.result.meta);
       return {
-        txHash: submitResp.result.hash || hash,
-        ledgerIndex: submitResp.result.ledger_index,
+        ...finality,
         mptIssuanceId,
-        txResultCode,
       };
     });
 
@@ -384,15 +473,7 @@ xrplIpRouter.post('/ip/authorize', enforceIdempotency, async (req: Request, res:
         req.body?.kmsKeyResourceName ? String(req.body.kmsKeyResourceName) : undefined
       );
       const submitResp = await client.submitAndWait(tx_blob);
-      const txResultCode = (submitResp.result.meta as any)?.TransactionResult || 'UNKNOWN';
-      if (txResultCode !== 'tesSUCCESS') {
-        throw new Error(`XRPL ${action} transaction failed: ${txResultCode}`);
-      }
-      return {
-        txHash: submitResp.result.hash || hash,
-        ledgerIndex: submitResp.result.ledger_index,
-        txResultCode,
-      };
+      return await ensureValidatedFinality(client, submitResp, hash);
     });
 
     await recordXrplAuditEvent(`XRPL_MPT_${action.toUpperCase()}`, {
@@ -525,12 +606,13 @@ xrplIpRouter.post('/ip/payout-rlusd', enforceIdempotency, async (req: Request, r
         };
       }
 
-      const [acctInfo, feeResp, ledgerResp] = await Promise.all([
-        client.request({ command: 'account_info', account: issuer, ledger_index: 'validated' }),
+      const [reserveState, feeResp, ledgerResp] = await Promise.all([
+        assertAccountReserve(client, issuer, 200_000n),
         client.request({ command: 'fee' }),
         client.request({ command: 'ledger_current' }),
       ]);
-      let nextSeq = Number((acctInfo.result.account_data as any).Sequence);
+      const defaultDestinationTag = parseDestinationTag(req.body?.destinationTag);
+      let nextSeq = reserveState.sequence;
       const baseFeeDrops = String((feeResp.result.drops as any)?.open_ledger_fee || '12');
       const lastLedgerSequence = Number(ledgerResp.result.ledger_current_index) + 75;
 
@@ -576,10 +658,13 @@ xrplIpRouter.post('/ip/payout-rlusd', enforceIdempotency, async (req: Request, r
           units: holder.units,
         });
 
-        const paymentTx = {
+        const holderDestTag = parseDestinationTag((holder as any).destinationTag ?? defaultDestinationTag);
+
+        const paymentTx: Record<string, unknown> = {
           TransactionType: 'Payment',
           Account: issuer,
           Destination: holder.account,
+          ...(holderDestTag !== undefined ? { DestinationTag: holderDestTag } : {}),
           Amount: {
             currency: RLUSD_HEX,
             issuer: rlusdIssuer,
@@ -603,22 +688,31 @@ xrplIpRouter.post('/ip/payout-rlusd', enforceIdempotency, async (req: Request, r
           pubKeyHex,
           req.body?.kmsKeyResourceName ? String(req.body.kmsKeyResourceName) : undefined
         );
-        const submitResp = await client.submitAndWait(tx_blob);
-        const code = (submitResp.result.meta as any)?.TransactionResult || 'UNKNOWN';
-        if (code === 'tesSUCCESS') {
+        try {
+          const submitResp = await client.submitAndWait(tx_blob);
+          const finality = await ensureValidatedFinality(client, submitResp, hash);
           nextSeq += 1;
           distributedCount++;
           totalDistributed += Number(valueStr);
-        } else {
+          results.push({
+            account: holder.account,
+            units: holder.units,
+            status: finality.txResultCode,
+            validated: finality.validated,
+            ledgerIndex: finality.ledgerIndex,
+            txHash: finality.txHash,
+            value: valueStr,
+          });
+        } catch (payoutErr: any) {
           skippedCount++;
+          results.push({
+            account: holder.account,
+            units: holder.units,
+            status: 'FAILED',
+            error: payoutErr?.message || 'Validated finality not reached',
+            value: valueStr,
+          });
         }
-        results.push({
-          account: holder.account,
-          units: holder.units,
-          status: code,
-          txHash: submitResp.result.hash || hash,
-          value: valueStr,
-        });
       }
 
       return {
@@ -630,6 +724,28 @@ xrplIpRouter.post('/ip/payout-rlusd', enforceIdempotency, async (req: Request, r
         results,
       };
     });
+
+    if (isDatabaseConfigured() && Number(payoutSummary.totalDistributed) > 0) {
+      const distributedCents = Math.round(Number(payoutSummary.totalDistributed) * 100);
+      if (distributedCents > 0) {
+        await NeonLedgerService.postTransaction({
+          reference_id: `XRPL_RLUSD_${distributionId}`,
+          entity_id: String(req.body?.entityId || 'DEFAULT_TRUST'),
+          description: `Validated XRPL RLUSD royalty payout (${distributionId}) for MPT ${mptIssuanceId.toUpperCase()}`,
+          status: 'POSTED',
+          metadata: {
+            network,
+            issuer,
+            mptIssuanceId: mptIssuanceId.toUpperCase(),
+            distributedCount: payoutSummary.distributedCount,
+          },
+          lines: [
+            { account_code: '5100-ROYALTY-DIST', direction: 'DEBIT', amount_cents: distributedCents, currency: 'USD' },
+            { account_code: '1050-XRPL-RLUSD', direction: 'CREDIT', amount_cents: distributedCents, currency: 'USD' },
+          ],
+        }).catch((err) => console.warn('[XRPL->NEON] Ledger sync skipped:', (err as Error).message));
+      }
+    }
 
     await recordXrplAuditEvent('XRPL_RLUSD_ROYALTY_PAYOUT', {
       network,
@@ -708,15 +824,7 @@ xrplIpRouter.post('/ip/clawback', enforceIdempotency, async (req: Request, res: 
         req.body?.kmsKeyResourceName ? String(req.body.kmsKeyResourceName) : undefined
       );
       const submitResp = await client.submitAndWait(tx_blob);
-      const txResultCode = (submitResp.result.meta as any)?.TransactionResult || 'UNKNOWN';
-      if (txResultCode !== 'tesSUCCESS') {
-        throw new Error(`XRPL Clawback failed: ${txResultCode}`);
-      }
-      return {
-        txHash: submitResp.result.hash || hash,
-        ledgerIndex: submitResp.result.ledger_index,
-        txResultCode,
-      };
+      return await ensureValidatedFinality(client, submitResp, hash);
     });
 
     await recordXrplAuditEvent('XRPL_MPT_CLAWBACK', {

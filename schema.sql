@@ -96,3 +96,65 @@ CREATE TABLE IF NOT EXISTS tax_filings (
   status TEXT NOT NULL DEFAULT 'DRAFT' CHECK (status IN ('DRAFT', 'READY', 'FILED')),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- 6. XRPL Multi-Sig Approval Queue (Web KMS + Android Knox Vault)
+CREATE TABLE IF NOT EXISTS xrpl_multisig_proposals (
+  proposal_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  idempotency_key VARCHAR(128) UNIQUE NOT NULL,
+  source_account VARCHAR(64) NOT NULL,
+  destination_account VARCHAR(64) NOT NULL,
+  amount_drops BIGINT NOT NULL,
+  currency VARCHAR(32) NOT NULL DEFAULT 'XRP',
+  issuer VARCHAR(64),
+  tx_json JSONB NOT NULL,
+  required_weight INT NOT NULL DEFAULT 2,
+  current_weight INT NOT NULL DEFAULT 0,
+  signatures JSONB NOT NULL DEFAULT '[]'::jsonb,
+  status VARCHAR(32) NOT NULL DEFAULT 'PENDING_SIGNATURES',
+  tx_hash VARCHAR(128),
+  created_by VARCHAR(128) NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  expires_at TIMESTAMPTZ NOT NULL DEFAULT (NOW() + INTERVAL '24 hours')
+);
+
+-- 7. XRPL Native Escrows & Vesting Schedules
+CREATE TABLE IF NOT EXISTS xrpl_escrows (
+  escrow_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  owner_account VARCHAR(64) NOT NULL,
+  destination_account VARCHAR(64) NOT NULL,
+  amount_drops BIGINT NOT NULL,
+  offer_sequence BIGINT NOT NULL,
+  condition_hex VARCHAR(128),
+  encrypted_fulfillment TEXT,
+  finish_after TIMESTAMPTZ NOT NULL,
+  cancel_after TIMESTAMPTZ NOT NULL,
+  status VARCHAR(32) NOT NULL DEFAULT 'LOCKED',
+  create_tx_hash VARCHAR(128) NOT NULL,
+  settle_tx_hash VARCHAR(128),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- 8. FinCEN Travel Rule (IVMS101) Compliance Packets
+CREATE TABLE IF NOT EXISTS travel_rule_packets (
+  packet_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tx_reference VARCHAR(128) UNIQUE NOT NULL,
+  usd_equivalent NUMERIC(18, 2) NOT NULL,
+  originator_ivms101 JSONB NOT NULL,
+  beneficiary_ivms101 JSONB NOT NULL,
+  vasp_did VARCHAR(255),
+  compliance_status VARCHAR(32) NOT NULL DEFAULT 'VERIFIED',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- 9. Proof-of-Reserve (PoR) Daily Cryptographic Attestations
+CREATE TABLE IF NOT EXISTS proof_of_reserve_attestations (
+  attestation_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  ledger_index BIGINT NOT NULL,
+  onchain_assets_drops BIGINT NOT NULL,
+  neon_liabilities_drops BIGINT NOT NULL,
+  reserve_ratio NUMERIC(10, 6) NOT NULL,
+  merkle_root VARCHAR(128) NOT NULL,
+  kms_signature TEXT NOT NULL,
+  attested_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+

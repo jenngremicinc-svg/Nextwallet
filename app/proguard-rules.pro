@@ -14,6 +14,9 @@
 -keepclassmembers class com.sentineltrust.wallet.data.** { *; }
 -keep class com.sentineltrust.wallet.network.** { *; }
 -keepclassmembers class com.sentineltrust.wallet.network.** { *; }
+-keep class com.sentineltrust.wallet.security.** { *; }
+-keepclassmembers class com.sentineltrust.wallet.security.** { *; }
+-keep class * extends androidx.room.RoomDatabase { *; }
 
 # Moshi & Moshi Codegen
 -keep class com.squareup.moshi.** { *; }
